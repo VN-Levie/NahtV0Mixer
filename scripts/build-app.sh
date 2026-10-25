@@ -56,20 +56,19 @@ cp Resources/Info.plist "$staged_bundle/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Delete :NahtV0MixerAppGroup' "$staged_bundle/Contents/Info.plist"
 cp LICENSE "$staged_bundle/Contents/Resources/LICENSE.txt"
 cp CREDITS.md "$staged_bundle/Contents/Resources/CREDITS.md"
-swift scripts/make-icon.swift "$staged_bundle/Contents/Resources/AppIcon.icns"
-if [ -d Resources/NahtV0Mixer.icon ]; then
-    icon_output="$staging_dir/icon-assets"
-    mkdir -p "$icon_output"
-    xcrun actool Resources/NahtV0Mixer.icon --compile "$icon_output" \
-        --app-icon NahtV0Mixer --target-device mac --platform macosx \
-        --minimum-deployment-target 14.4 --bundle-identifier vn.levie.NahtV0Mixer \
-        --output-partial-info-plist "$icon_output/icon.plist" \
-        --output-format human-readable-text --warnings --errors --notices
-    cp "$icon_output/Assets.car" "$staged_bundle/Contents/Resources/Assets.car"
-    cp "$icon_output/NahtV0Mixer.icns" "$staged_bundle/Contents/Resources/NahtV0Mixer.icns"
-    /usr/libexec/PlistBuddy -c 'Set :CFBundleIconFile NahtV0Mixer' "$staged_bundle/Contents/Info.plist"
-    /usr/libexec/PlistBuddy -c 'Add :CFBundleIconName string NahtV0Mixer' "$staged_bundle/Contents/Info.plist"
-fi
+swift scripts/make-icon.swift "$staged_bundle/Contents/Resources/MenuBarIcon.png"
+# Compile the same Icon Composer document as the native Xcode target. Keep the
+# compiler's metadata and legacy fallback together with the modern asset catalog.
+icon_output="$staging_dir/icon-assets"
+mkdir -p "$icon_output"
+xcrun actool Resources/NahtV0Mixer.icon --compile "$icon_output" \
+    --app-icon NahtV0Mixer --target-device mac --platform macosx \
+    --minimum-deployment-target 14.4 --bundle-identifier vn.levie.NahtV0Mixer \
+    --output-partial-info-plist "$icon_output/icon.plist" \
+    --output-format human-readable-text --warnings --errors --notices
+cp "$icon_output/Assets.car" "$staged_bundle/Contents/Resources/Assets.car"
+cp "$icon_output/NahtV0Mixer.icns" "$staged_bundle/Contents/Resources/NahtV0Mixer.icns"
+/usr/libexec/PlistBuddy -c "Merge $icon_output/icon.plist" "$staged_bundle/Contents/Info.plist"
 
 # SwiftPM resource bundles, when present, belong beside the executable's resources.
 for resource_bundle in "$binary_dir"/NahtV0Mixer_*.bundle; do

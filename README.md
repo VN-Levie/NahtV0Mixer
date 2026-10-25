@@ -2,7 +2,7 @@
 
 Điều chỉnh âm lượng từng ứng dụng ngay trên menu bar macOS, kèm widget trên desktop.
 
-**Bản thử nghiệm 0.2.0.** [Tải bản mới nhất](https://github.com/VN-Levie/NahtV0Mixer/releases/latest).
+**Bản thử nghiệm 0.2.1.** [Tải bản mới nhất](https://github.com/VN-Levie/NahtV0Mixer/releases/latest).
 
 ## Cài đặt
 

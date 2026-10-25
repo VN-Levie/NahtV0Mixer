@@ -15,7 +15,9 @@ Build mặc định nằm ở `build/NahtV0Mixer.app`. Chỉ chạy một lệnh
 - `NAHTV0MIXER_APP_OUTPUT`: đường dẫn `.app` đầu ra khác.
 - `NAHTV0MIXER_SIGN_IDENTITY`: identity của `codesign`; mặc định `-` (ad-hoc).
 
-Build đóng gói artwork đã duyệt qua `scripts/make-icon.swift` và Icon Composer, loại debug map chứa đường dẫn cục bộ rồi ký app. Script từ chối thay thế bundle đang chạy và không khởi chạy ứng dụng. Ad-hoc signing không tương đương Developer ID hoặc notarization; macOS có thể yêu cầu cấp quyền lại sau khi binary thay đổi. Không tự xoá quarantine, sửa TCC hoặc dùng private API để né hộp thoại quyền.
+Hai đường build dùng cùng artwork đã duyệt trong `Resources/NahtV0Mixer.icon`. SwiftPM gọi `actool`, chép `Assets.car` và ICNS fallback rồi hợp nhất metadata do compiler sinh vào Info.plist. Target Xcode đưa `.icon` vào Resources và chọn `ASSETCATALOG_COMPILER_APPICON_NAME=NahtV0Mixer`, để Xcode thực hiện cùng quy trình trước khi ký. `scripts/make-icon.swift` chỉ tạo template menu bar; không tạo ICNS riêng hoặc bọc thêm nền cho Dock.
+
+Build loại debug map chứa đường dẫn cục bộ rồi ký app. Script từ chối thay thế bundle đang chạy và không khởi chạy ứng dụng. Ad-hoc signing không tương đương Developer ID hoặc notarization; macOS có thể yêu cầu cấp quyền lại sau khi binary thay đổi. Không tự xoá quarantine, sửa TCC hoặc dùng private API để né hộp thoại quyền.
 
 ## Kiểm thử
 
@@ -51,9 +53,9 @@ Khi đổi bundle ID, app chuyển các thiết lập đã biết từ domain c�
 NAHTV0MIXER_APP_OUTPUT="$PWD/build/widget/NahtV0Mixer.app" ./scripts/install-local.sh
 ```
 
-`--widget` bắt buộc extension đi kèm; packager kiểm tra phiên bản, kiến trúc, App Group và chữ ký của cả app/extension. Bản thử nghiệm 0.2.0 dùng Apple Development, không có provisioning profile và chưa notarized. Máy khác có thể cần xác nhận Gatekeeper; chưa kiểm tra trên Mac khác. Phát hành Developer ID/notarized là quy trình riêng, cần chứng chỉ tương ứng. Không ký ad-hoc lại extension có App Group của một Team.
+`--widget` bắt buộc extension đi kèm; packager kiểm tra phiên bản, kiến trúc, App Group và chữ ký của cả app/extension. Bản thử nghiệm 0.2.1 dùng Apple Development, không có provisioning profile và chưa notarized. Máy khác có thể cần xác nhận Gatekeeper; chưa kiểm tra trên Mac khác. Phát hành Developer ID/notarized là quy trình riêng, cần chứng chỉ tương ứng. Không ký ad-hoc lại extension có App Group của một Team.
 
-Gói ZIP và manifest SHA-256 nằm trong `dist/`. Script đối chiếu version/build với `Resources/Info.plist`, xác minh bundle ID, executable, kiến trúc, minimum macOS, đường dẫn cục bộ và chữ ký. Sau đóng gói, nó giải nén vào thư mục tạm và kiểm tra lại app. Bản universal chứa cả arm64 và x86_64; điều đó không chứng minh đã chạy thử trên Intel.
+Gói ZIP và manifest SHA-256 nằm trong `dist/`. Script đối chiếu version/build với `Resources/Info.plist`, xác minh bundle ID, executable, kiến trúc, minimum macOS, đường dẫn cục bộ và chữ ký. Icon phải có cả `CFBundleIconName`, `CFBundleIconFile`, `Assets.car`, ICNS fallback và template menu bar. Sau đóng gói, nó giải nén vào thư mục tạm và kiểm tra lại app. Bản universal chứa cả arm64 và x86_64; điều đó không chứng minh đã chạy thử trên Intel.
 
 Cài đặt dùng `/Applications/NahtV0Mixer.app` và từ chối khi bản nguồn hoặc đích đang chạy. Script không thoát app, không mở app và không đổi cài đặt đăng nhập. Bật khởi động cùng macOS, nếu được hỗ trợ trong UI, luôn là lựa chọn chủ động của người dùng.
 
@@ -77,3 +79,12 @@ Các bản ghi kiểm thử phải nêu rõ môi trường và phạm vi, không
 - Build Universal qua shared scheme `NahtV0MixerWidgetApp`; scheme có tên riêng để tránh chọn nhầm executable SwiftPM. Gói `--widget --universal` kiểm tra cả app lẫn extension, metadata 0.2.0/build 3, chữ ký, App Group và đường dẫn build; giải nén ZIP rồi kiểm tra lại.
 - Fixture âm thanh thực trên loa MacBook Pro: unity/input peak `0.01983456`, gain 25% peak `0.00495864`, mute peak `0`, 86.016 frame được xử lý; đầu ra mặc định không đổi. Chỉ dùng tiến trình afplay và tín hiệu được tạo cho phép thử.
 - Qua hàng đợi lệnh thật của widget đến app đang chạy, nguồn afplay riêng nhận được mute/unmute hai vòng và volume 25%/50%/100%, phản hồi sau khi hết busy và không có lỗi route. Đây là kiểm tra IPC và xử lý lệnh thực; chưa chứng minh thao tác bấm trên giao diện WidgetKit vì công cụ UI không truy cập được ứng dụng menu bar/widget trong lượt kiểm tra này.
+
+## Kiểm tra bản 0.2.1 (2026-10-25)
+
+- Sửa riêng quy trình đóng gói icon, giữ nguyên artwork đã duyệt và logic âm thanh/widget.
+- Build SwiftPM native và Xcode Universal có widget đều tạo catalog icon, ICNS fallback và metadata tương ứng trước khi ký. Catalog được đọc lại bằng `assetutil`; chữ ký và tài nguyên icon đều đạt kiểm tra, không chứa đường dẫn máy phát triển.
+- Gói Universal 0.2.1/build 4 được giải nén và xác minh lại metadata, kiến trúc, minimum macOS 14.4, App Group, entitlements, chữ ký Apple Development của host/extension và SHA-256.
+- Không chạy lại ca âm thanh hoặc thay thế app đang chạy trong phép kiểm tra đóng gói icon này; không suy ra kết quả runtime mới từ build thành công.
+
+- Preview lớn trong Finder đã được kiểm tra trực tiếp trên bundle Universal 0.2.1: icon chữ N–loa dùng toàn bộ nền xanh, không có tấm nền xám bao ngoài. Bản cài đang chạy được giữ nguyên trong khi kiểm tra.

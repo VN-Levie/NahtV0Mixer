@@ -134,8 +134,15 @@ validate_bundle() {
     local extension="$candidate/Contents/PlugIns/NahtV0MixerWidget.appex"
     local host_info="$candidate/Contents/Info.plist"
     local extension_info="$extension/Contents/Info.plist"
-    local key host_value extension_value group host_arch extension_arch plugin
+    local key host_value extension_value group host_arch extension_arch plugin icon_resource
     validate_component "$candidate" "$source_info" vn.levie.NahtV0Mixer NahtV0Mixer APPL
+    for key in CFBundleIconName CFBundleIconFile; do
+        host_value="$(/usr/libexec/PlistBuddy -c "Print $key" "$host_info" 2>/dev/null || true)"
+        [ "$host_value" = NahtV0Mixer ] || fail 'The app must use the compiled NahtV0Mixer icon metadata.'
+    done
+    for icon_resource in Assets.car NahtV0Mixer.icns MenuBarIcon.png; do
+        [ -s "$candidate/Contents/Resources/$icon_resource" ] || fail 'The app is missing a compiled icon resource.'
+    done
     if [ "$widget" -eq 0 ]; then
         for plugin in "$candidate/Contents/PlugIns"/*.appex; do
             [ ! -e "$plugin" ] || fail 'An embedded extension requires the explicit --widget package mode.'

@@ -2,24 +2,19 @@
 import AppKit
 import Foundation
 
-// Package the approved artwork without redesigning it. Drawing here is only
-// deterministic scaling/alpha bounding for the macOS ICNS and template sizes.
+// Package the approved menu-bar template without redesigning it. The Dock/Finder
+// icon is compiled from the Icon Composer document by actool, including its ICNS.
 guard CommandLine.arguments.count == 2 else {
-    fputs("Usage: swift scripts/make-icon.swift /path/to/AppIcon.icns\n", stderr)
+    fputs("Usage: swift scripts/make-icon.swift /path/to/MenuBarIcon.png\n", stderr)
     exit(2)
 }
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 let output = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL
-let sourceURL = root.appendingPathComponent("Resources/NahtV0Mixer.icon/Assets/NahtV0Mixer.png")
 let menuURL = root.appendingPathComponent("Resources/Brand/MenuBarSource.png")
-guard let appImage = NSImage(contentsOf: sourceURL), let menuImage = NSImage(contentsOf: menuURL) else {
-    fputs("Approved icon sources are missing.\n", stderr); exit(2)
+guard let menuImage = NSImage(contentsOf: menuURL) else {
+    fputs("Approved menu icon source is missing.\n", stderr); exit(2)
 }
 let files = FileManager.default
-let scratch = files.temporaryDirectory.appendingPathComponent("NahtV0Mixer-icon-\(UUID().uuidString)")
-let iconset = scratch.appendingPathComponent("AppIcon.iconset")
-try files.createDirectory(at: iconset, withIntermediateDirectories: true)
-defer { try? files.removeItem(at: scratch) }
 func render(_ image: NSImage, width: Int, height: Int, source: CGRect = .zero) throws -> Data {
     guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -34,19 +29,7 @@ func render(_ image: NSImage, width: Int, height: Int, source: CGRect = .zero) t
     guard let png = bitmap.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
     return png
 }
-for points in [16, 32, 128, 256, 512] {
-    for scale in [1, 2] {
-        let suffix = scale == 2 ? "@2x" : ""
-        try render(appImage, width: points * scale, height: points * scale)
-            .write(to: iconset.appendingPathComponent("icon_\(points)x\(points)\(suffix).png"))
-    }
-}
 try files.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
-let process = Process()
-process.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
-process.arguments = ["-c", "icns", iconset.path, "-o", output.path]
-try process.run(); process.waitUntilExit()
-guard process.terminationStatus == 0 else { exit(process.terminationStatus) }
 
 // Template artwork is transparent and monochrome. Keep its natural aspect ratio
 // and use a tight alpha box so it remains legible in a 24×18-point status item.
@@ -64,5 +47,5 @@ let width = max(1, Int((natural.width * scale).rounded())), height = max(1, Int(
 menuImage.size = CGSize(width: rep.pixelsWide, height: rep.pixelsHigh)
 let box = CGRect(x: minX, y: rep.pixelsHigh - maxY - 1, width: Int(natural.width), height: Int(natural.height))
 let menuData = try render(menuImage, width: width * 2, height: height * 2, source: box)
-try menuData.write(to: output.deletingLastPathComponent().appendingPathComponent("MenuBarIcon.png"))
-print("Icon packaged; menu template \(width)×\(height) pt (2×).")
+try menuData.write(to: output)
+print("Menu template packaged: \(width)×\(height) pt (2×).")

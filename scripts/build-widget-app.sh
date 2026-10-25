@@ -117,6 +117,22 @@ for key in CFBundleShortVersionString CFBundleVersion; do
 	fi
 done
 
+# Native Xcode compilation must produce the Icon Composer catalog, its fallback,
+# and the matching metadata before Xcode signs the host bundle.
+for key in CFBundleIconName CFBundleIconFile; do
+	icon_value="$(/usr/libexec/PlistBuddy -c "Print $key" "$built_app/Contents/Info.plist" 2>/dev/null || true)"
+	if [ "$icon_value" != NahtV0Mixer ]; then
+		printf 'Missing or stale compiled app icon metadata: %s\n' "$key" >&2
+		exit 2
+	fi
+done
+for icon_resource in Assets.car NahtV0Mixer.icns MenuBarIcon.png; do
+	if [ ! -s "$built_app/Contents/Resources/$icon_resource" ]; then
+		printf 'Missing compiled icon resource: %s\n' "$icon_resource" >&2
+		exit 2
+	fi
+done
+
 staging_dir="$(mktemp -d "$(dirname "$output")/.nahtv0mixer-widget-build.XXXXXX")"
 trap 'rm -rf "$staging_dir"' EXIT
 staged_app="$staging_dir/$(basename "$output")"
