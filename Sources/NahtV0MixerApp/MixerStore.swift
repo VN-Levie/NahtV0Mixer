@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import CoreAudio
 import AudioRouting
 import MixerCore
 
@@ -142,6 +143,19 @@ final class RouteController {
     private var routeErrors: [String: String] = [:]
     private var timer: Timer?
     private var notifications: [NSObjectProtocol] = []
+    private struct AudioListener {
+        let object: AudioObjectID
+        let address: AudioObjectPropertyAddress
+        let block: AudioObjectPropertyListenerBlock
+    }
+    private var audioListeners: [AudioListener] = []
+    private var outputListeners: [AudioListener] = []
+    private var observedOutputID: UInt32?
+    private var refreshQueued = false
+    private var monitoring = false
+    private var applyingRoutes = false
+    private var refreshAfterApply = false
+    private var refreshInterval: TimeInterval?
     private var suspended = false
     private var stopped = false
 
@@ -155,14 +169,18 @@ final class RouteController {
         isMixerEnabled = defaults.bool(forKey: "perAppMixerEnabled")
     }
     func start() {
-        guard timer == nil else { return }
+        guard !monitoring else { return }
+        monitoring = true
         stopped = false
-        refresh()
-        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
-        }
-        RunLoop.main.add(timer, forMode: .common); self.timer = timer
+        observeSystemAudioChanges()
         let center = NSWorkspace.shared.notificationCenter
+        notifications.append(center.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.scheduleRefresh() }
+        })
+        notifications.append(center.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.scheduleRefresh() }
+        })
+        refresh()
         notifications.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.suspended = true; self?.stopRouting(); self?.publishApplications()
@@ -172,35 +190,72 @@ final class RouteController {
             MainActor.assumeIsolated { self?.suspended = false; self?.refresh() }
         })
     }
-    func refresh() {
-        guard !stopped else { return }
+    func refresh() { refreshCatalog(notification: false) }
+
+    private func refreshCatalog(notification: Bool) {
+        guard !stopped, !suspended else { return }
+        // Creating our own aggregate device also triggers a device-list event.
+        // Do not supersede an in-flight start with a redundant graph update.
+        if applyingRoutes {
+            refreshAfterApply = true
+            return
+        }
         do {
-            outputDevices = try AudioCatalog.outputDevices()
-            selectedOutputID = try AudioCatalog.defaultOutputID()
-            systemVolume = AudioCatalog.volume(of: selectedOutputID)
-            systemMuted = AudioCatalog.muted(selectedOutputID)
-            sources = try AudioCatalog.applications()
-            sessionLevels = sessionLevels.filter { id, _ in sources.contains { $0.id == id } }
-            publishApplications(); reconcile()
+            let devices = try AudioCatalog.outputDevices()
+            let outputID = try AudioCatalog.defaultOutputID()
+            let volume = AudioCatalog.volume(of: outputID)
+            let muted = AudioCatalog.muted(outputID)
+            let applications = try AudioCatalog.applications()
+            let changed = outputDevices != devices || selectedOutputID != outputID || sources != applications
+            if outputDevices != devices { outputDevices = devices }
+            if selectedOutputID != outputID { selectedOutputID = outputID }
+            if systemVolume != volume { systemVolume = volume }
+            if systemMuted != muted { systemMuted = muted }
+            if sources != applications {
+                sources = applications
+                let sourceIDs = Set(applications.map(\.id))
+                sessionLevels = sessionLevels.filter { sourceIDs.contains($0.key) }
+                publishApplications()
+            }
+            observeOutputChanges(outputID)
+            // The periodic active check also detects stalled sound and format changes.
+            if (changed || !notification) && (isMixerEnabled || !controlled.isEmpty || !routeErrors.isEmpty) {
+                reconcile()
+            }
+            updateRefreshTimer()
         } catch {
-            lastError = error.localizedDescription
-            stopRouting(); publishApplications()
+            let message = error.localizedDescription
+            if lastError != message { lastError = message }
+            stopRouting(); publishApplications(); updateRefreshTimer()
         }
     }
     func shutdown() {
         stopped = true
+        monitoring = false
         timer?.invalidate(); timer = nil
+        refreshInterval = nil
         notifications.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }; notifications.removeAll()
+        for listener in audioListeners { remove(listener) }
+        audioListeners.removeAll()
+        for listener in outputListeners { remove(listener) }
+        outputListeners.removeAll()
+        observedOutputID = nil
         stopRouting()
     }
     private func stopRouting() {
-        controller.stopAll(); controlled.removeAll(); isBusy = false
+        applyingRoutes = false
+        refreshAfterApply = false
+        controller.stopAll()
+        controlled.removeAll()
+        if isBusy { isBusy = false }
     }
     func setMixerEnabled(_ enabled: Bool) {
         defaults.set(enabled, forKey: "perAppMixerEnabled")
-        isMixerEnabled = enabled
-        lastError = nil; isBusy = true
+        if isMixerEnabled != enabled { isMixerEnabled = enabled }
+        if lastError != nil { lastError = nil }
+        if !isBusy { isBusy = true }
         reconcile(retry: true)
+        updateRefreshTimer()
     }
     private func level(_ id: String) -> ApplicationLevel { sessionLevels[id] ?? preferences.level(for: id) }
     private func save(_ level: ApplicationLevel, id: String) {
@@ -208,7 +263,9 @@ final class RouteController {
         else { preferences.set(level, for: id) }
         // Widget replies must wait for the route queue to accept the gain/mute
         // change and report any setup failure, just like the mixer on/off action.
-        lastError = nil; isBusy = true; publishApplications(); reconcile()
+        if lastError != nil { lastError = nil }
+        if !isBusy { isBusy = true }
+        publishApplications(); reconcile()
     }
     func setVolume(_ value: Double, for id: String) {
         let old = level(id)
@@ -229,28 +286,45 @@ final class RouteController {
         let clampedValue = min(max(value, 0), 1)
         do {
             try volumeIO.write(clampedValue, selectedOutputID)
-            systemVolume = volumeIO.read(selectedOutputID)
-            lastError = nil
+            let updated = volumeIO.read(selectedOutputID)
+            if systemVolume != updated { systemVolume = updated }
+            if lastError != nil { lastError = nil }
         } catch {
-            lastError = error.localizedDescription
+            let message = error.localizedDescription
+            if lastError != message { lastError = message }
         }
     }
     func setSystemMuted(_ value: Bool) {
-        do { try AudioCatalog.setMuted(value, of: selectedOutputID); lastError = nil; refresh() }
-        catch { lastError = error.localizedDescription; refresh() }
+        do {
+            try AudioCatalog.setMuted(value, of: selectedOutputID)
+            if lastError != nil { lastError = nil }
+            refresh()
+        } catch {
+            let message = error.localizedDescription
+            if lastError != message { lastError = message }
+            refresh()
+        }
     }
     func selectOutput(_ id: UInt32) {
         stopRouting()
-        do { try AudioCatalog.selectOutput(id); lastError = nil; refresh() }
-        catch { lastError = error.localizedDescription; refresh() }
+        do {
+            try AudioCatalog.selectOutput(id)
+            if lastError != nil { lastError = nil }
+            refresh()
+        } catch {
+            let message = error.localizedDescription
+            if lastError != message { lastError = message }
+            refresh()
+        }
     }
     private func publishApplications() {
-        applications = sources.filter { $0.isActive || controlled.contains($0.id) || level($0.id).needsProcessing }.map { source in
+        let updated = sources.filter { $0.isActive || controlled.contains($0.id) || level($0.id).needsProcessing }.map { source in
             let saved = level(source.id)
             return MixerApplication(id: source.id, name: source.name, bundleURL: source.bundleURL,
                                     volume: saved.volume, isMuted: saved.muted, isActive: source.isActive,
                                     isProcessing: controlled.contains(source.id), error: routeErrors[source.id])
         }
+        if applications != updated { applications = updated }
     }
     private func reconcile(retry: Bool = false) {
         var requests: [String: RouteRequest] = [:]
@@ -267,12 +341,94 @@ final class RouteController {
                                                    sourceIsActive: source.isActive)
             }
         }
+        applyingRoutes = true
         controller.apply(requests, retry: retry) { [weak self] active, errors in
             guard let self, !self.stopped else { return }
+            self.applyingRoutes = false
+            if self.refreshAfterApply {
+                self.refreshAfterApply = false
+                self.scheduleRefresh()
+            }
             self.controlled = active
             self.routeErrors = unavailable.merging(errors) { _, new in new }
-            self.isBusy = false
+            if self.isBusy { self.isBusy = false }
             self.publishApplications()
+            self.updateRefreshTimer()
         }
+    }
+
+    private func scheduleRefresh() {
+        guard !stopped, !refreshQueued else { return }
+        refreshQueued = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.refreshQueued = false
+                self.refreshCatalog(notification: true)
+            }
+        }
+    }
+
+    /// Core Audio notifications cover device and application start/stop
+    /// changes. Keep a slower poll as a recovery path for missed notifications.
+    private func observeSystemAudioChanges() {
+        for selector in [
+            kAudioHardwarePropertyDevices,
+            kAudioHardwarePropertyDefaultOutputDevice,
+            kAudioHardwarePropertyProcessObjectList
+        ] {
+            observe(AudioObjectID(kAudioObjectSystemObject), selector: selector, into: &audioListeners)
+        }
+    }
+
+    private func observeOutputChanges(_ id: UInt32) {
+        guard observedOutputID != id else { return }
+        for listener in outputListeners { remove(listener) }
+        outputListeners.removeAll()
+        observedOutputID = id
+        guard id != 0 else { return }
+        observe(AudioObjectID(id), selector: kAudioDevicePropertyVolumeScalar, scope: kAudioDevicePropertyScopeOutput, into: &outputListeners)
+        observe(AudioObjectID(id), selector: kAudioDevicePropertyMute, scope: kAudioDevicePropertyScopeOutput, into: &outputListeners)
+    }
+
+    private func observe(_ object: AudioObjectID, selector: AudioObjectPropertySelector,
+                        scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal,
+                        into listeners: inout [AudioListener]) {
+        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            Task { @MainActor in
+                guard let self, self.monitoring, !self.suspended else { return }
+                if selector == kAudioDevicePropertyVolumeScalar || selector == kAudioDevicePropertyMute {
+                    guard self.selectedOutputID == object else { return }
+                    let volume = AudioCatalog.volume(of: object)
+                    let muted = AudioCatalog.muted(object)
+                    if self.systemVolume != volume { self.systemVolume = volume }
+                    if self.systemMuted != muted { self.systemMuted = muted }
+                } else {
+                    self.scheduleRefresh()
+                }
+            }
+        }
+        guard AudioObjectAddPropertyListenerBlock(object, &address, .main, block) == noErr else { return }
+        listeners.append(AudioListener(object: object, address: address, block: block))
+    }
+
+    private func remove(_ listener: AudioListener) {
+        var address = listener.address
+        AudioObjectRemovePropertyListenerBlock(listener.object, &address, .main, listener.block)
+    }
+
+    private func updateRefreshTimer() {
+        guard monitoring, !stopped else { return }
+        let interval: TimeInterval = (isMixerEnabled || !controlled.isEmpty) ? 2 : 5
+        guard refreshInterval != interval else { return }
+        timer?.invalidate()
+        refreshInterval = interval
+        let sampler = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refresh() }
+        }
+        sampler.tolerance = min(0.5, interval * 0.1)
+        RunLoop.main.add(sampler, forMode: .common)
+        timer = sampler
     }
 }

@@ -75,6 +75,25 @@ final class MixerWidgetBridgeTests: XCTestCase {
         bridge.stop()
     }
 
+    func testRouteCompletionRepliesWithoutWaitingForAnotherTimer() async throws {
+        let fixture = try Fixture()
+        let bridge = try fixture.bridge()
+        bridge.start(scheduleTimer: false)
+        defer { bridge.stop() }
+        fixture.source.busyOnEnable = true
+        let id = try fixture.submit(.setMixerEnabled(true))
+        bridge.poll()
+        XCTAssertNil(fixture.store.readReply(id: id))
+        fixture.source.objectWillChange.send()
+        fixture.source.isBusy = false
+        for _ in 0..<50 {
+            if fixture.store.readReply(id: id) != nil { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertNotNil(fixture.store.readReply(id: id))
+        XCTAssertEqual(fixture.source.actions, ["enabled:true"])
+    }
+
     func testBusyCompletionAcknowledgesOnlyAfterBusyClears() async throws {
         let fixture = try Fixture(); let bridge = try fixture.bridge()
         bridge.start(scheduleTimer: false)

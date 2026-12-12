@@ -75,8 +75,17 @@ final class MixerAppDelegate: NSObject, NSApplicationDelegate {
         ready = true
         NSApp.appearance = AppPreferences.shared.theme.appearance
         AppPreferences.shared.$theme.sink { theme in NSApp.appearance = theme.appearance }.store(in: &observations)
+        // Only the primary host owns Sparkle. The widget never starts it.
+        let updates = AppUpdates()
+        updates.canRelaunch = {
+            guard MixerStore.shared.isBusy else { return true }
+            let alert = NSAlert()
+            alert.messageText = AppPreferences.shared.text("Wait for audio setup to finish before updating.")
+            alert.runModal()
+            return false
+        }
         let mixerMenu = MixerMenuController(store: MixerStore.shared, preferences: .shared,
-                                            loginItems: LoginItems(), quit: { NSApp.terminate(nil) })
+                                            loginItems: LoginItems(), updates: updates, quit: { NSApp.terminate(nil) })
         self.mixerMenu = mixerMenu
         let item = NSStatusBar.system.statusItem(withLength: 32)
         item.menu = mixerMenu.menu

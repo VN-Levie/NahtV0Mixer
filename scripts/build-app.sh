@@ -3,7 +3,7 @@ set -euo pipefail
 
 task_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$task_root"
-build_args=(-c release)
+build_args=(--disable-keychain --disable-netrc -c release)
 case "${1:-}" in
     ""|--native) ;;
     --universal) build_args+=(--arch arm64 --arch x86_64) ;;
@@ -82,12 +82,13 @@ if codesign -d "$executable" >/dev/null 2>&1; then
     codesign --remove-signature "$executable"
 fi
 xcrun strip -S "$executable"
+signing_identity="${NAHTV0MIXER_SIGN_IDENTITY:--}"
+scripts/embed-sparkle.sh "$staged_bundle" "$signing_identity"
 if LC_ALL=C /usr/bin/grep -aEq '/Users/|/home/|/private/var/|/var/folders/' "$executable"; then
     printf '%s\n' 'The executable contains local build paths; refusing to package it.' >&2
     exit 2
 fi
 plutil -lint "$staged_bundle/Contents/Info.plist"
-signing_identity="${NAHTV0MIXER_SIGN_IDENTITY:--}"
 codesign --force --sign "$signing_identity" --identifier vn.levie.NahtV0Mixer "$staged_bundle"
 codesign --verify --deep --strict --all-architectures "$staged_bundle"
 

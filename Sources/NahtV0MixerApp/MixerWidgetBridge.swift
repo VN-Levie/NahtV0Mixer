@@ -20,6 +20,7 @@ final class MixerWidgetBridge {
     private let now: () -> Date
     private let reload: () -> Void
     private var timer: Timer?
+    private var commandEvents: DispatchSourceFileSystemObject?
     private var observation: AnyCancellable?
     private var running = false
     private var updateQueued = false
@@ -49,16 +50,34 @@ final class MixerWidgetBridge {
             self.updateQueued = true
             RunLoop.main.perform(inModes: [.common]) { [weak self] in
                 MainActor.assumeIsolated {
-                    self?.updateQueued = false
-                    self?.publish()
+                    guard let self else { return }
+                    self.updateQueued = false
+                    if self.pending != nil && !self.source.isBusy {
+                        self.poll() // return the result before the widget's 3 s timeout
+                    } else {
+                        self.publish()
+                    }
                 }
             }
         }
         publish(forceReload: true)
         if scheduleTimer {
-            let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            // React to atomic renames into the command directory. The timer
+            // is a recovery path if a notification is missed.
+            let fd = open(storage.directory.appendingPathComponent("commands").path, O_EVTONLY | O_DIRECTORY | O_NOFOLLOW)
+            if fd >= 0 {
+                let events = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: .write, queue: .main)
+                events.setEventHandler { [weak self] in
+                    MainActor.assumeIsolated { self?.poll() }
+                }
+                events.setCancelHandler { close(fd) }
+                commandEvents = events
+                events.resume()
+            }
+            let timer = Timer(timeInterval: fd >= 0 ? 1 : 0.5, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.poll() }
             }
+            timer.tolerance = 0.1
             RunLoop.main.add(timer, forMode: .common)
             self.timer = timer
         }
@@ -68,6 +87,7 @@ final class MixerWidgetBridge {
         guard running else { return }
         running = false
         timer?.invalidate(); timer = nil
+        commandEvents?.cancel(); commandEvents = nil
         observation?.cancel(); observation = nil
         try? storage.writeSnapshot(snapshot(at: now()))
         if let pending { finish(pending, error: "NahtV0Mixer stopped. Open the app and try again.") }

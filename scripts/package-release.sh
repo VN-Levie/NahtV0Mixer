@@ -191,3 +191,6 @@ validate_bundle "$stage/check/$(basename "$bundle")"
 mv "$stage/$archive" "$task_root/dist/$archive"
 mv "$stage/$archive.sha256" "$task_root/dist/$archive.sha256"
 printf '%s\n' "$task_root/dist/$archive" "$task_root/dist/$archive.sha256"
+if [ "$widget" -eq 1 ] && [ "$architecture" = universal ]; then
+    "$task_root/scripts/sign-appcast.sh" "$task_root/dist/$archive"
+fi

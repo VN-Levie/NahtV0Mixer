@@ -1,11 +1,11 @@
 # Phát triển NahtV0Mixer
 
-Ứng dụng dùng SwiftPM, AppKit và Core Audio Process Taps công khai. Menu gắn trực tiếp vào `NSStatusItem.menu`; các hàng âm lượng dùng `NSSlider` gốc, không dùng popover hay cửa sổ SwiftUI. Không cần driver âm thanh riêng hoặc dependency bên ngoài. Mục tiêu tối thiểu là macOS 14.4.
+Ứng dụng dùng SwiftPM, AppKit và Core Audio Process Taps công khai. Menu gắn trực tiếp vào `NSStatusItem.menu`; các hàng âm lượng dùng `NSSlider` gốc, không dùng popover hay cửa sổ SwiftUI. Âm thanh không cần driver riêng. App chính dùng Sparkle 2.10.1 cho việc cập nhật. Mục tiêu tối thiểu là macOS 14.4.
 
 ## Build và ký mã
 
 ```sh
-swift test
+swift test --disable-keychain --disable-netrc
 ./scripts/build-app.sh --native
 ./scripts/build-app.sh --universal
 ```
@@ -88,3 +88,9 @@ Các bản ghi kiểm thử phải nêu rõ môi trường và phạm vi, không
 - Không chạy lại ca âm thanh hoặc thay thế app đang chạy trong phép kiểm tra đóng gói icon này; không suy ra kết quả runtime mới từ build thành công.
 
 - Preview lớn trong Finder đã được kiểm tra trực tiếp trên bundle Universal 0.2.1: icon chữ N–loa dùng toàn bộ nền xanh, không có tấm nền xám bao ngoài. Bản cài đang chạy được giữ nguyên trong khi kiểm tra.
+
+## Ký bản cập nhật
+
+Chạy `scripts/build-widget-app.sh --universal` rồi `scripts/package-release.sh --universal --widget` để đóng gói bản công khai. Dùng `NAHTSOFT_RELEASE_IDENTITY` hoặc cấu hình Git cục bộ `nahtsoft.releaseIdentity` để ký công cụ phát hành. Khoá Ed25519 được lưu trong Keychain theo bundle ID. Giữ nguyên khoá xác minh trong `scripts/sparkle.pub` và Info.plist qua các phiên bản.
+
+Đăng ZIP, SHA-256 và `appcast.xml` đã ký trong cùng GitHub Release có tag trùng `v<phiên bản>`. Dùng `swift scripts/verify-update.swift scripts/sparkle.pub dist/appcast.xml dist/<tên ZIP>` để kiểm tra hai tệp tải về. Không đăng gói SwiftPM thiếu widget lên kênh của ứng dụng đầy đủ.

@@ -13,11 +13,23 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.2.1</string>
+    <string>0.2.2</string>
     <key>CFBundleVersion</key>
-    <string>4</string>
+    <string>5</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.4</string>
+    <key>SUFeedURL</key>
+    <string>https://github.com/VN-Levie/NahtV0Mixer/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>FgCkZZezPVwO445EIrxVUNeCoywXf0/kwjGJhuU2S9A=</string>
+    <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUScheduledCheckInterval</key><integer>86400</integer>
+    <key>SUAllowsAutomaticUpdates</key><false/>
+    <key>SUAutomaticallyUpdate</key><false/>
+    <key>SUSendProfileInfo</key><false/>
+    <key>SUVerifyUpdateBeforeExtraction</key><true/>
+    <key>SURequireSignedFeed</key><true/>
+    <key>SURequireFeedBundleIdentifier</key><true/>
     <key>LSUIElement</key>
     <true/>
     <key>NahtV0MixerAppGroup</key>

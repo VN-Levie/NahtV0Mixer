@@ -1,5 +1,7 @@
 # Credit
 
+Ứng dụng chính dùng [Sparkle 2.10.1](https://github.com/sparkle-project/Sparkle/releases/tag/2.10.1) cho cập nhật đã ký. Bản phân phối có [giấy phép Sparkle và các thành phần đi kèm](Resources/Sparkle-LICENSE).
+
 NahtV0Mixer được triển khai riêng bằng Swift và AppKit, với phần xử lý âm thanh C nhỏ chạy qua Core Audio. Các nguồn dưới đây giúp định hình kiến trúc, cách kiểm thử và trải nghiệm sử dụng; không có mã nguồn, thư viện nhị phân hoặc hình ảnh nào được chuyển từ các dự án bên ngoài này vào ứng dụng.
 
 | Nguồn tham khảo | Nội dung học hỏi |

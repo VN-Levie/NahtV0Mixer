@@ -15,6 +15,8 @@
 		A10000010000000000000005 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = A10000040000000000000003 /* LICENSE */; };
 		A10000010000000000000006 /* CREDITS.md in Resources */ = {isa = PBXBuildFile; fileRef = A10000040000000000000004 /* CREDITS.md */; };
 		A10000010000000000000007 /* NahtV0Mixer.icon in Resources */ = {isa = PBXBuildFile; fileRef = A10000040000000000000009 /* Resources/NahtV0Mixer.icon */; };
+		A10000010000000000000010 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A10000110000000000000004 /* Sparkle */; };
+		A10000010000000000000011 /* Sparkle-LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = A10000040000000000000010 /* Sparkle-LICENSE */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -53,6 +55,7 @@
 		A10000040000000000000009 /* Resources/NahtV0Mixer.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = Resources/NahtV0Mixer.icon; sourceTree = SOURCE_ROOT; };
 		A10000050000000000000001 /* NahtV0Mixer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NahtV0Mixer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000050000000000000002 /* NahtV0MixerWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NahtV0MixerWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000040000000000000010 /* Sparkle-LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Resources/Sparkle-LICENSE"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -68,6 +71,7 @@
 				A10000010000000000000001 /* MixerCore in Frameworks */,
 				A10000010000000000000002 /* AudioRouting in Frameworks */,
 				A10000010000000000000009 /* MixerWidgetCore in App Frameworks */,
+				A10000010000000000000010 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -91,6 +95,7 @@
 				A10000040000000000000002 /* Resources/WidgetInfo.plist */,
 				A10000040000000000000003 /* LICENSE */,
 				A10000040000000000000004 /* CREDITS.md */,
+				A10000040000000000000010 /* Sparkle-LICENSE */,
 				A10000040000000000000005 /* Resources/Widget.entitlements */,
 				A10000040000000000000006 /* Resources/WidgetHost.entitlements */,
 				A10000040000000000000007 /* scripts/make-icon.swift */,
@@ -143,6 +148,7 @@
 				A10000110000000000000001 /* MixerCore */,
 				A10000110000000000000002 /* AudioRouting */,
 				A10000110000000000000003 /* MixerWidgetCore */,
+				A10000110000000000000004 /* Sparkle */,
 			);
 			productName = NahtV0Mixer;
 			productReference = A10000050000000000000001 /* NahtV0Mixer.app */;
@@ -200,6 +206,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A10000100000000000000001 /* XCLocalSwiftPackageReference "." */,
+				A10000100000000000000002 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			productRefGroup = A10000080000000000000002 /* Products */;
 			projectDirPath = "";
@@ -218,6 +225,7 @@
 			files = (
 				A10000010000000000000005 /* LICENSE in Resources */,
 				A10000010000000000000006 /* CREDITS.md in Resources */,
+				A10000010000000000000011 /* Sparkle-LICENSE in Resources */,
 				A10000010000000000000007 /* NahtV0Mixer.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -304,7 +312,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = NahtV0Mixer;
 				CODE_SIGN_ENTITLEMENTS = Resources/WidgetHost.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = Resources/Info.plist;
 				INFOPLIST_KEY_NahtV0MixerAppGroup = "$(NAHTV0MIXER_APP_GROUP)";
@@ -326,7 +334,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = NahtV0Mixer;
 				CODE_SIGN_ENTITLEMENTS = Resources/WidgetHost.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = Resources/Info.plist;
 				INFOPLIST_KEY_NahtV0MixerAppGroup = "$(NAHTV0MIXER_APP_GROUP)";
@@ -348,7 +356,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Resources/Widget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Resources/WidgetInfo.plist;
 				INFOPLIST_KEY_NahtV0MixerAppGroup = "$(NAHTV0MIXER_APP_GROUP)";
@@ -370,7 +378,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Resources/Widget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Resources/WidgetInfo.plist;
 				INFOPLIST_KEY_NahtV0MixerAppGroup = "$(NAHTV0MIXER_APP_GROUP)";
@@ -424,7 +432,20 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		A10000100000000000000002 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {kind = exactVersion; version = 2.10.1; };
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
+		A10000110000000000000004 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000100000000000000002 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
 		A10000110000000000000001 /* MixerCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A10000100000000000000001 /* XCLocalSwiftPackageReference "." */;

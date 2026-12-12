@@ -71,7 +71,7 @@ fi
 
 # Use the shared native-app scheme; the package also exposes a same-named
 # NahtV0Mixer product scheme that does not build the host bundle or extension.
-xcode_args=(-project "$project" -scheme NahtV0MixerWidgetApp -configuration "$configuration" -derivedDataPath "$derived_data" -destination 'platform=macOS'
+xcode_args=(-packageAuthorizationProvider netrc -scmProvider system -project "$project" -scheme NahtV0MixerWidgetApp -configuration "$configuration" -derivedDataPath "$derived_data" -destination 'platform=macOS'
 	DEBUG_INFORMATION_FORMAT=dwarf-with-dsym
 	SWIFT_SERIALIZE_DEBUGGING_OPTIONS=NO
 	STRIP_INSTALLED_PRODUCT=YES
@@ -90,8 +90,7 @@ fi
 if [ "$unsigned" -eq 1 ]; then
 	xcode_args+=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=)
 elif [ -n "${NAHTV0MIXER_SIGN_IDENTITY:-}" ]; then
-	# Let Xcode sign the stripped host and extension with their own entitlements.
-	# Re-signing the finished bundle here would risk replacing those entitlements.
+	# Xcode signs the host and extension with their respective entitlements.
 	xcode_args+=(CODE_SIGN_IDENTITY="$NAHTV0MIXER_SIGN_IDENTITY")
 fi
 
@@ -105,6 +104,9 @@ fi
 # A successful package-product build can leave an old native app in Products.
 # Reject stale or incomplete host/widget output before copying it to staging.
 built_widget="$built_app/Contents/PlugIns/NahtV0MixerWidget.appex"
+test -f "$built_app/Contents/Frameworks/Sparkle.framework/Sparkle"
+test -f "$built_app/Contents/Resources/Sparkle-LICENSE"
+test "$(plutil -extract SUPublicEDKey raw "$built_app/Contents/Info.plist")" = "$(cat "$task_root/scripts/sparkle.pub")"
 for key in CFBundleShortVersionString CFBundleVersion; do
 	source_version="$(/usr/libexec/PlistBuddy -c "Print $key" "$task_root/Resources/Info.plist")"
 	widget_source_version="$(/usr/libexec/PlistBuddy -c "Print $key" "$task_root/Resources/WidgetInfo.plist")"
@@ -159,6 +161,15 @@ fi
 if [ "$unsigned" -eq 1 ]; then
 	printf '%s\n' 'Unsigned structural build; App Group authorization and signed widget registration are not verified.'
 else
+	# Xcode embeds the framework but may leave its nested installer binaries
+	# ad-hoc signed. Use the host certificate, never the widget's entitlements.
+	codesign --verify --deep --strict --all-architectures "$staged_app"
+	codesign -d --extract-certificates="$staging_dir/host-" "$staged_app" 2>/dev/null
+	identity="$(shasum -a 1 "$staging_dir/host-0" | awk '{print $1}')"
+	fw="$staged_app/Contents/Frameworks/Sparkle.framework"
+	for part in "$fw"/Versions/B/XPCServices/*.xpc "$fw/Versions/B/Autoupdate" "$fw/Versions/B/Updater.app" "$fw" "$staged_app"; do
+		codesign --force --sign "$identity" --timestamp=none --preserve-metadata=identifier,entitlements,flags,runtime "$part"
+	done
 	codesign --verify --deep --strict --all-architectures "$staged_app"
 	codesign --verify --deep --strict --all-architectures "$staged_app/Contents/PlugIns/NahtV0MixerWidget.appex"
 fi

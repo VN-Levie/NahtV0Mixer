@@ -33,16 +33,18 @@ final class MixerMenuController: NSObject, NSMenuDelegate {
     private let preferences: AppPreferences
     private let loginItems: LoginItems
     private let quit: () -> Void
+    private let updates: AppUpdates?
     private var observations: Set<AnyCancellable> = []
     private var valueUpdates: [() -> Void] = []
     private var updateQueued = false
 
     init(store: any MixerMenuSource, preferences: AppPreferences, loginItems: LoginItems,
-         quit: @escaping () -> Void) {
+         updates: AppUpdates? = nil, quit: @escaping () -> Void) {
         self.store = store
         self.preferences = preferences
         self.loginItems = loginItems
         self.quit = quit
+        self.updates = updates
         super.init()
         menu.autoenablesItems = false
         menu.delegate = self
@@ -64,7 +66,7 @@ final class MixerMenuController: NSObject, NSMenuDelegate {
     }
 
     private func queueValueUpdate() {
-        guard !updateQueued else { return }
+        guard isTracking, !updateQueued else { return }
         updateQueued = true
         // @Published emits before the value changes. Common modes also run during menu tracking.
         RunLoop.main.perform(inModes: [.common]) { [weak self] in
@@ -120,6 +122,11 @@ final class MixerMenuController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
         addSettings()
+        if let updates {
+            action(text("Check for Updates…"), in: menu, enabled: { updates.canCheck }) {
+                DispatchQueue.main.async { updates.check() }
+            }
+        }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
         status("NahtV0Mixer \(version)", in: menu)
         action(text("Quit"), in: menu, keyEquivalent: "q", handler: quit)
@@ -154,6 +161,12 @@ final class MixerMenuController: NSObject, NSMenuDelegate {
 
     private func addSettings() {
         let settings = submenu(text("Settings"), in: menu)
+        if let updates {
+            action(text("Check Automatically"), in: settings, checked: { updates.automatic }) {
+                updates.automatic.toggle()
+            }
+            settings.addItem(.separator())
+        }
         let languages = submenu(text("Language"), in: settings)
         for (language, title) in [(MixerLanguage.system, text("System")), (.english, "English"), (.vietnamese, "Tiếng Việt")] {
             action(title, in: languages, checked: { [preferences] in preferences.language == language }) { [preferences] in

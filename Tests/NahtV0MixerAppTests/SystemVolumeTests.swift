@@ -1,7 +1,21 @@
 import XCTest
+import Combine
 @testable import NahtV0MixerApp
 
 final class SystemVolumeTests: XCTestCase {
+    @MainActor
+    func testIdenticalReadbackDoesNotRedrawMenuOrWidget() async {
+        let fixture = VolumeFixture(readback: 0.37)
+        let store = fixture.store
+        store.setSystemVolume(0.37)
+        var changes = 0
+        let observation = store.objectWillChange.sink { changes += 1 }
+        store.setSystemVolume(0.37)
+        XCTAssertEqual(fixture.writes.count, 2)
+        XCTAssertEqual(changes, 0)
+        withExtendedLifetime(observation) {}
+    }
+
     @MainActor
     func testSetSystemVolumeWritesClampedValueAndPublishesReadback() async {
         let fixture = VolumeFixture(readback: 0.37)
