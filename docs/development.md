@@ -1,6 +1,6 @@
 # Phát triển NahtV0Mixer
 
-Ứng dụng dùng SwiftPM, AppKit và Core Audio Process Taps công khai. Menu gắn trực tiếp vào `NSStatusItem.menu`; các hàng âm lượng dùng `NSSlider` gốc, không dùng popover hay cửa sổ SwiftUI. Âm thanh không cần driver riêng. App chính dùng Sparkle 2.10.1 cho việc cập nhật. Mục tiêu tối thiểu là macOS 14.4.
+Ứng dụng dùng SwiftPM, AppKit và Core Audio Process Taps công khai. Menu gắn trực tiếp vào `NSStatusItem.menu`; các hàng âm lượng dùng `NSSlider` gốc, không dùng popover hay cửa sổ SwiftUI. Âm thanh không cần driver riêng. App chính dùng Sparkle 2.11.0 cho việc cập nhật. Mục tiêu tối thiểu là macOS 14.4.
 
 ## Build và ký mã
 
@@ -36,11 +36,11 @@ Lần cài mới chỉ đọc danh sách thiết bị/ứng dụng. Những lầ
 
 ### WidgetKit
 
-`NahtV0Mixer.xcodeproj` có hai target: app `vn.levie.NahtV0Mixer` và extension `vn.levie.NahtV0Mixer.Widget`. Project dùng các thư viện của package hiện tại; Xcode thực hiện bước trích xuất App Intents metadata và nhúng extension vào `Contents/PlugIns`.
+`NahtV0Mixer.xcodeproj` có hai target: app `vip.melab.nahtsoft.mixer` và extension `vip.melab.nahtsoft.mixer.widget`. Project dùng các thư viện của package hiện tại; Xcode thực hiện bước trích xuất App Intents metadata và nhúng extension vào `Contents/PlugIns`.
 
 Chép `config/WidgetSigning.example.xcconfig` thành `WidgetSigning.local.xcconfig`, điền Team thật và dùng chứng chỉ Apple Development. File local bị Git bỏ qua. `./scripts/build-widget-app.sh --native` tạo bản có widget ở `build/widget/NahtV0Mixer.app`; `--unsigned` chỉ kiểm tra biên dịch/cấu trúc ở `build/widget-unsigned`, không chứng minh quyền App Group hoặc widget chạy được. Không ghi Team cá nhân hay chứng chỉ vào source.
 
-App Group macOS có dạng `TEAM_ID.vn.levie.NahtV0Mixer`. App chính ghi snapshot và xử lý từng lệnh trong nhóm này; extension không import Core Audio và không tạo tap. Lệnh chứa UUID, session và hạn dùng 10 giây; lệnh cũ sau khi app khởi động lại hoặc app đích ngừng phát bị từ chối. Intent tính thao tác toggle/preset từ snapshot mới nhất rồi gửi giá trị cụ thể. Mỗi lệnh có phản hồi và không thực thi lại khi đã có receipt. Heartbeat làm mới dữ liệu trên đĩa mỗi 30 giây, nhưng không yêu cầu WidgetKit reload chỉ vì heartbeat. Reload do thay đổi trạng thái được giới hạn; thao tác do người dùng yêu cầu cập nhật sau khi có kết quả.
+App Group macOS có dạng `TEAM_ID.vip.melab.nahtsoft.mixer`. App chính ghi snapshot và xử lý từng lệnh trong nhóm này; extension không import Core Audio và không tạo tap. Lệnh chứa UUID, session và hạn dùng 10 giây; lệnh cũ sau khi app khởi động lại hoặc app đích ngừng phát bị từ chối. Intent tính thao tác toggle/preset từ snapshot mới nhất rồi gửi giá trị cụ thể. Mỗi lệnh có phản hồi và không thực thi lại khi đã có receipt. Heartbeat làm mới dữ liệu trên đĩa mỗi 30 giây, nhưng không yêu cầu WidgetKit reload chỉ vì heartbeat. Reload do thay đổi trạng thái được giới hạn; thao tác do người dùng yêu cầu cập nhật sau khi có kết quả.
 
 Khi đổi bundle ID, app chuyển các thiết lập đã biết từ domain cũ: ngôn ngữ, giao diện, mức âm lượng từng app và lựa chọn bật/tắt mixer. Lease và kênh mở lại của bản cũ được giữ để ngăn hai phiên Mixer cùng sở hữu audio. Quyền macOS và đăng ký đăng nhập thuộc bundle ID, không được sao chép hay sửa ngầm.
 
@@ -91,12 +91,19 @@ Các bản ghi kiểm thử phải nêu rõ môi trường và phạm vi, không
 
 ## Ký bản cập nhật
 
-Chạy `scripts/build-widget-app.sh --universal` rồi `scripts/package-release.sh --universal --widget` để đóng gói bản công khai. Dùng `NAHTSOFT_RELEASE_IDENTITY` hoặc cấu hình Git cục bộ `nahtsoft.releaseIdentity` để ký công cụ phát hành. Khoá Ed25519 được lưu trong Keychain theo bundle ID. Giữ nguyên khoá xác minh trong `scripts/sparkle.pub` và Info.plist qua các phiên bản.
+Chạy `scripts/build-widget-app.sh --universal` rồi `scripts/package-release.sh --universal --widget` để đóng gói bản công khai. Dùng `NAHTSOFT_RELEASE_IDENTITY` hoặc cấu hình Git cục bộ `nahtsoft.releaseIdentity` để ký công cụ phát hành. Khoá Ed25519 giữ nguyên mục Keychain của bản trước. Tệp cập nhật đã ký dùng mã định danh mới. Đặt NAHTV0MIXER_RELEASE_DIR để tạo gói và appcast trong thư mục riêng. Giữ nguyên khoá xác minh trong `scripts/sparkle.pub` và Info.plist qua các phiên bản.
 
 Đăng ZIP, SHA-256 và `appcast.xml` đã ký trong cùng GitHub Release có tag trùng `v<phiên bản>`. Dùng `swift scripts/verify-update.swift scripts/sparkle.pub dist/appcast.xml dist/<tên ZIP>` để kiểm tra hai tệp tải về. Không đăng gói SwiftPM thiếu widget lên kênh của ứng dụng đầy đủ.
 
 ## Đồng bộ nguồn âm thanh với NahtHub
 
-NahtV0Mixer 0.2.3 ghi nguyên tử danh sách mã đối tượng tiến trình Core Audio vào ForwardExclusions.json trong thư mục Application Support riêng (0700, tệp 0600). Dữ liệu chỉ gồm pid của mixer, cờ enabled và mảng excluded. Sau mỗi thay đổi, thông báo Darwin vn.levie.NahtV0Mixer.forwardExclusions yêu cầu bên đọc tải lại. Không trao đổi tên, tùy chọn riêng hay mẫu âm thanh.
+NahtV0Mixer 0.2.5 ghi nguyên tử danh sách mã đối tượng tiến trình Core Audio vào ForwardExclusions.json trong thư mục Application Support riêng (0700, tệp 0600). Dữ liệu chỉ gồm pid của mixer, cờ enabled và mảng excluded. Sau mỗi thay đổi, thông báo Darwin vip.melab.nahtsoft.mixer.forwardExclusions yêu cầu bên đọc tải lại. Không trao đổi tên, tùy chọn riêng hay mẫu âm thanh.
 
 Khi thêm nguồn, công bố trước khi tạo tap. Khi bỏ nguồn, giữ mã cũ tới khi đã dừng route. Nếu khởi tạo route thất bại, vẫn loại nguồn gốc để tránh lọt âm thanh đã mute. Thay đổi gain trên cùng tập nguồn không ghi lại tệp. Khi mixer tắt, công bố danh sách trống. NahtHub dùng PID của phiên đang chạy để từ chối dữ liệu cũ.
+
+
+## Chuyển mã định danh từ bản công khai 0.2.3 sang 0.2.5 (build 8)
+
+- Trước khi giao diện và mixer đọc thiết lập, ưu tiên các giá trị đã lưu trong vip.melab.nahtsoft.mixer. Chỉ nhập các tùy chọn còn thiếu và hợp lệ từ vn.levie.NahtV0Mixer, sau đó mới xét com.levie.NahtV0Mixer nếu bản cũ chưa từng chuyển. Giữ dấu mốc migratedMixerPreferences024 của build 7 để tránh khôi phục lại mục đã xóa. Chỉ nhập ngôn ngữ, giao diện, mức âm lượng theo ứng dụng, trạng thái bật mixer và tùy chọn tự kiểm tra cập nhật. Kiểm tra lại quyền thu âm thanh hệ thống và mục mở khi đăng nhập trong macOS.
+- Giữ nguyên loại widget và liên kết mở menu. App tạo lại trạng thái trong App Group mới. Lệnh, phản hồi và phiên của widget cũ không được chuyển. Nếu macOS không tự chuyển widget đã ghim, thêm lại widget.
+- Sparkle 2.11.0 yêu cầu nguồn cấp có chữ ký và mã ứng dụng khớp. Tắt cập nhật bằng gói .pkg. Nếu cập nhật trong ứng dụng không thành công, có thể thay bản cũ bằng ZIP, không cần chạy lệnh chuyển thiết lập.

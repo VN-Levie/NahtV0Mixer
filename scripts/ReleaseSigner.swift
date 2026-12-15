@@ -13,7 +13,10 @@ guard args.count >= 3, ["init", "archive", "feed"].contains(args[1]),
       args[2].range(of: #"^[a-zA-Z0-9.-]+$"#, options: .regularExpression) != nil else {
     stop("Usage: release-signer init bundleID | archive|feed bundleID publicKey path")
 }
-let account = args[2]
+let bundleID = args[2]
+// The publisher identity and its existing Ed25519 record are independent
+// of the renamed host. Never create a second signing key during migration.
+let account = bundleID == "vip.melab.nahtsoft.mixer" ? "vn.levie.NahtV0Mixer" : bundleID
 let search: [String: Any] = [
     kSecClass as String: kSecClassGenericPassword,
     kSecAttrService as String: "vn.nahtsoft.release.ed25519.v1",
@@ -47,7 +50,7 @@ if args[1] == "archive" {
     print(signature)
 } else {
     guard url.lastPathComponent == "appcast.xml", data.range(of: Data("<!-- sparkle-signatures:".utf8)) == nil,
-          data.range(of: Data("<sparkle:bundleIdentifier>\(account)</sparkle:bundleIdentifier>".utf8)) != nil else {
+          data.range(of: Data("<sparkle:bundleIdentifier>\(bundleID)</sparkle:bundleIdentifier>".utf8)) != nil else {
         stop("Expected an unsigned appcast for this app")
     }
     // Sparkle 2 signed feed format. All bytes preceding this block are signed.

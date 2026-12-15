@@ -51,7 +51,7 @@ if /bin/ps -ww -axo comm= | /usr/bin/grep -Fqx "$running_path"; then
 fi
 if [ -e "$output" ]; then
 	old_identifier="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$output/Contents/Info.plist" 2>/dev/null || true)"
-	if [ "$old_identifier" != 'vn.levie.NahtV0Mixer' ]; then
+	if [ "$old_identifier" != 'vn.levie.NahtV0Mixer' ] && [ "$old_identifier" != 'vip.melab.nahtsoft.mixer' ]; then
 		printf '%s\n' 'The output path contains another app or an unrecognized bundle; refusing to overwrite it.' >&2
 		exit 2
 	fi
@@ -77,10 +77,10 @@ xcode_args=(-packageAuthorizationProvider netrc -scmProvider system -project "$p
 	STRIP_INSTALLED_PRODUCT=YES
 	ENABLE_DEBUG_DYLIB=NO
 	DEPLOYMENT_POSTPROCESSING=YES)
-if [ -f "$local_config" ]; then
-	xcode_args+=(-xcconfig "$local_config")
-elif [ -n "$development_team" ]; then
-	xcode_args+=(DEVELOPMENT_TEAM="$development_team" NAHTV0MIXER_APP_GROUP="$development_team.vn.levie.NahtV0Mixer")
+# Widget.xcconfig already includes the local team and identity. Don't
+# override its migrated App Group with an older local configuration.
+if [ -n "$development_team" ]; then
+	xcode_args+=(DEVELOPMENT_TEAM="$development_team" NAHTV0MIXER_APP_GROUP="$development_team.vip.melab.nahtsoft.mixer")
 fi
 if [ "$architecture" = "native" ]; then
 	xcode_args+=(ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES)
@@ -106,6 +106,8 @@ fi
 built_widget="$built_app/Contents/PlugIns/NahtV0MixerWidget.appex"
 test -f "$built_app/Contents/Frameworks/Sparkle.framework/Sparkle"
 test -f "$built_app/Contents/Resources/Sparkle-LICENSE"
+test "$(plutil -extract CFBundleShortVersionString raw "$built_app/Contents/Frameworks/Sparkle.framework/Resources/Info.plist")" = 2.11.0
+test "$(plutil -extract SUAllowsPackageUpdates raw "$built_app/Contents/Info.plist")" = false
 test "$(plutil -extract SUPublicEDKey raw "$built_app/Contents/Info.plist")" = "$(cat "$task_root/scripts/sparkle.pub")"
 for key in CFBundleShortVersionString CFBundleVersion; do
 	source_version="$(/usr/libexec/PlistBuddy -c "Print $key" "$task_root/Resources/Info.plist")"

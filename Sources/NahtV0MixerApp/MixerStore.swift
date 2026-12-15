@@ -215,7 +215,7 @@ final class RouteController {
                 .appendingPathComponent("NahtV0Mixer", isDirectory: true),
             notify: {
                 CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-                   CFNotificationName("vn.levie.NahtV0Mixer.forwardExclusions" as CFString), nil, nil, true)
+                   CFNotificationName("vip.melab.nahtsoft.mixer.forwardExclusions" as CFString), nil, nil, true)
             },
             onError: {
                 DispatchQueue.main.async {

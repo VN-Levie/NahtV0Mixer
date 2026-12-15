@@ -36,8 +36,9 @@ fi
 bundle="$(cd "$(dirname "$bundle")" && pwd -P)/$(basename "$bundle")"
 source_info="$task_root/Resources/Info.plist"
 widget_source_info="$task_root/Resources/WidgetInfo.plist"
-mkdir -p "$task_root/dist"
-stage="$(mktemp -d "$task_root/dist/.package.XXXXXX")"
+release_dir="${NAHTV0MIXER_RELEASE_DIR:-$task_root/dist}"
+mkdir -p "$release_dir"
+stage="$(mktemp -d "$release_dir/.package.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 
 validate_component() {
@@ -108,7 +109,7 @@ validate_widget_signing() {
         signing_details="$(codesign --display --verbose=4 --arch "$arch" "$candidate" 2>&1)"
         team="$(printf '%s\n' "$signing_details" | sed -n 's/^TeamIdentifier=//p')"
         [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || fail 'The widget release requires a real signing team for both components.'
-        [ "$group" = "$team.vn.levie.NahtV0Mixer" ] || fail 'The App Group does not match the signing team.'
+        [ "$group" = "$team.vip.melab.nahtsoft.mixer" ] || fail 'The App Group does not match the signing team.'
         entitlements="$stage/entitlements.plist"
         codesign --display --entitlements :- --arch "$arch" "$candidate" > "$entitlements" 2>/dev/null
         plutil -lint "$entitlements" >/dev/null
@@ -135,7 +136,7 @@ validate_bundle() {
     local host_info="$candidate/Contents/Info.plist"
     local extension_info="$extension/Contents/Info.plist"
     local key host_value extension_value group host_arch extension_arch plugin icon_resource
-    validate_component "$candidate" "$source_info" vn.levie.NahtV0Mixer NahtV0Mixer APPL
+    validate_component "$candidate" "$source_info" vip.melab.nahtsoft.mixer NahtV0Mixer APPL
     for key in CFBundleIconName CFBundleIconFile; do
         host_value="$(/usr/libexec/PlistBuddy -c "Print $key" "$host_info" 2>/dev/null || true)"
         [ "$host_value" = NahtV0Mixer ] || fail 'The app must use the compiled NahtV0Mixer icon metadata.'
@@ -150,7 +151,7 @@ validate_bundle() {
         return
     fi
     [ -d "$extension" ] || fail '--widget requires the embedded NahtV0MixerWidget extension.'
-    validate_component "$extension" "$widget_source_info" vn.levie.NahtV0Mixer.Widget NahtV0MixerWidget 'XPC!'
+    validate_component "$extension" "$widget_source_info" vip.melab.nahtsoft.mixer.widget NahtV0MixerWidget 'XPC!'
     [ "$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$extension_info")" = com.apple.widgetkit-extension ] || fail 'The extension is not a WidgetKit extension.'
     for key in CFBundleShortVersionString CFBundleVersion; do
         host_value="$(/usr/libexec/PlistBuddy -c "Print $key" "$host_info")"
@@ -161,7 +162,7 @@ validate_bundle() {
     extension_arch="$(lipo -archs "$extension/Contents/MacOS/NahtV0MixerWidget" | tr ' ' '\n' | sort)"
     [ "$host_arch" = "$extension_arch" ] || fail 'Host and widget architectures must match.'
     group="$(/usr/libexec/PlistBuddy -c 'Print NahtV0MixerAppGroup' "$host_info" 2>/dev/null || true)"
-    [[ "$group" =~ ^[A-Z0-9]{10}\.vn\.levie\.NahtV0Mixer$ ]] || fail 'The host App Group must be a resolved team-qualified group.'
+    [[ "$group" =~ ^[A-Z0-9]{10}\.vip\.melab\.nahtsoft\.mixer$ ]] || fail 'The host App Group must be a resolved team-qualified group.'
     extension_value="$(/usr/libexec/PlistBuddy -c 'Print NahtV0MixerAppGroup' "$extension_info" 2>/dev/null || true)"
     [ "$group" = "$extension_value" ] || fail 'Host and widget App Group configuration must match.'
     validate_widget_signing "$candidate" "$group" NahtV0Mixer
@@ -188,9 +189,9 @@ validate_bundle "$stage/check/$(basename "$bundle")"
     shasum -a 256 "$archive" > "$archive.sha256"
     shasum -a 256 -c "$archive.sha256"
 )
-mv "$stage/$archive" "$task_root/dist/$archive"
-mv "$stage/$archive.sha256" "$task_root/dist/$archive.sha256"
-printf '%s\n' "$task_root/dist/$archive" "$task_root/dist/$archive.sha256"
+mv "$stage/$archive" "$release_dir/$archive"
+mv "$stage/$archive.sha256" "$release_dir/$archive.sha256"
+printf '%s\n' "$release_dir/$archive" "$release_dir/$archive.sha256"
 if [ "$widget" -eq 1 ] && [ "$architecture" = universal ]; then
-    "$task_root/scripts/sign-appcast.sh" "$task_root/dist/$archive"
+    "$task_root/scripts/sign-appcast.sh" "$release_dir/$archive"
 fi

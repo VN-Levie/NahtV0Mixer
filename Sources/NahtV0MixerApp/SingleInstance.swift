@@ -37,7 +37,7 @@ final class InstanceLease {
 
 @MainActor
 final class SingleInstance: NSObject {
-    static let bundleIdentifier = "vn.levie.NahtV0Mixer"
+    static let bundleIdentifier = "vip.melab.nahtsoft.mixer"
     // Keep the existing lease and notification channel across the bundle-ID
     // migration so an old running build and a new build cannot both own audio.
     private static let leaseIdentifier = "com.levie.NahtV0Mixer"

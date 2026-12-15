@@ -38,7 +38,7 @@ ensure_not_running() {
 ensure_not_running
 if [ -e "$bundle" ]; then
     old_identifier="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$bundle/Contents/Info.plist" 2>/dev/null || true)"
-    if [ "$old_identifier" != 'com.levie.NahtV0Mixer' ] && [ "$old_identifier" != 'vn.levie.NahtV0Mixer' ]; then
+    if [ "$old_identifier" != 'com.levie.NahtV0Mixer' ] && [ "$old_identifier" != 'vn.levie.NahtV0Mixer' ] && [ "$old_identifier" != 'vip.melab.nahtsoft.mixer' ]; then
         printf '%s\n' 'The output path contains another app or an unrecognized bundle; refusing to overwrite it.' >&2
         exit 2
     fi
@@ -63,7 +63,7 @@ icon_output="$staging_dir/icon-assets"
 mkdir -p "$icon_output"
 xcrun actool Resources/NahtV0Mixer.icon --compile "$icon_output" \
     --app-icon NahtV0Mixer --target-device mac --platform macosx \
-    --minimum-deployment-target 14.4 --bundle-identifier vn.levie.NahtV0Mixer \
+    --minimum-deployment-target 14.4 --bundle-identifier vip.melab.nahtsoft.mixer \
     --output-partial-info-plist "$icon_output/icon.plist" \
     --output-format human-readable-text --warnings --errors --notices
 cp "$icon_output/Assets.car" "$staged_bundle/Contents/Resources/Assets.car"
@@ -89,7 +89,7 @@ if LC_ALL=C /usr/bin/grep -aEq '/Users/|/home/|/private/var/|/var/folders/' "$ex
     exit 2
 fi
 plutil -lint "$staged_bundle/Contents/Info.plist"
-codesign --force --sign "$signing_identity" --identifier vn.levie.NahtV0Mixer "$staged_bundle"
+codesign --force --sign "$signing_identity" --identifier vip.melab.nahtsoft.mixer "$staged_bundle"
 codesign --verify --deep --strict --all-architectures "$staged_bundle"
 
 # Finish a successful staged build before replacing this project's old artifact.

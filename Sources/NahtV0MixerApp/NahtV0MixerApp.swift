@@ -16,6 +16,7 @@ enum MixerLaunch {
 enum NahtV0MixerApp {
     static func main() {
         if MixerDiagnostics.runIfRequested() { return }
+        MixerPreferenceMigration.migrateIfNeeded()
         let application = NSApplication.shared
         let controller = MixerAppDelegate()
         application.delegate = controller
@@ -38,7 +39,6 @@ final class MixerAppDelegate: NSObject, NSApplicationDelegate {
     private var ownsMixer = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        MixerPreferenceMigration.migrateIfNeeded()
         do { ownsMixer = try instance.claim() }
         catch { launchFailure = error }
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(openApplication(_:reply:)),

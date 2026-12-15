@@ -158,7 +158,7 @@ public final class ProcessAudioRoute {
         let tapUID = try Self.string(tapID, selector: kAudioTapPropertyUID)
         let composition: [String: Any] = [
             kAudioAggregateDeviceNameKey: "NahtV0Mixer private route",
-            kAudioAggregateDeviceUIDKey: "vn.levie.NahtV0Mixer.route.\(UUID().uuidString)",
+            kAudioAggregateDeviceUIDKey: "vip.melab.nahtsoft.mixer.route.\(UUID().uuidString)",
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,
             kAudioAggregateDeviceMainSubDeviceKey: outputUID,

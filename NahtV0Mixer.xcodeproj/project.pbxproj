@@ -312,7 +312,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = NahtV0Mixer;
 				CODE_SIGN_ENTITLEMENTS = Resources/WidgetHost.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 8;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = Resources/Info.plist;
 				INFOPLIST_KEY_NahtV0MixerAppGroup = "$(NAHTV0MIXER_APP_GROUP)";
@@ -320,7 +320,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = vn.levie.NahtV0Mixer;
+				PRODUCT_BUNDLE_IDENTIFIER = vip.melab.nahtsoft.mixer;
 				PRODUCT_NAME = NahtV0Mixer;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -334,7 +334,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = NahtV0Mixer;
 				CODE_SIGN_ENTITLEMENTS = Resources/WidgetHost.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 8;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = Resources/Info.plist;
 				INFOPLIST_KEY_NahtV0MixerAppGroup = "$(NAHTV0MIXER_APP_GROUP)";
@@ -342,7 +342,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = vn.levie.NahtV0Mixer;
+				PRODUCT_BUNDLE_IDENTIFIER = vip.melab.nahtsoft.mixer;
 				PRODUCT_NAME = NahtV0Mixer;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -356,7 +356,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Resources/Widget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Resources/WidgetInfo.plist;
 				INFOPLIST_KEY_NahtV0MixerAppGroup = "$(NAHTV0MIXER_APP_GROUP)";
@@ -364,7 +364,7 @@
 					"$(inherited)",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = vn.levie.NahtV0Mixer.Widget;
+				PRODUCT_BUNDLE_IDENTIFIER = vip.melab.nahtsoft.mixer.widget;
 				PRODUCT_NAME = NahtV0MixerWidget;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -378,7 +378,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Resources/Widget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Resources/WidgetInfo.plist;
 				INFOPLIST_KEY_NahtV0MixerAppGroup = "$(NAHTV0MIXER_APP_GROUP)";
@@ -386,7 +386,7 @@
 					"$(inherited)",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = vn.levie.NahtV0Mixer.Widget;
+				PRODUCT_BUNDLE_IDENTIFIER = vip.melab.nahtsoft.mixer.widget;
 				PRODUCT_NAME = NahtV0MixerWidget;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -436,7 +436,7 @@
 		A10000100000000000000002 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/sparkle-project/Sparkle";
-			requirement = {kind = exactVersion; version = 2.10.1; };
+			requirement = {kind = exactVersion; version = 2.11.0; };
 		};
 /* End XCRemoteSwiftPackageReference section */
 

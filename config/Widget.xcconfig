@@ -2,4 +2,4 @@
 // Personal Team ID and signing identity without putting account data in Git.
 #include? "WidgetSigning.local.xcconfig"
 
-NAHTV0MIXER_APP_GROUP = $(DEVELOPMENT_TEAM).vn.levie.NahtV0Mixer
+NAHTV0MIXER_APP_GROUP = $(DEVELOPMENT_TEAM).vip.melab.nahtsoft.mixer

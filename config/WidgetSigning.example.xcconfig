@@ -2,4 +2,4 @@
 // WidgetSigning.local.xcconfig is intentionally ignored by Git.
 DEVELOPMENT_TEAM = YOUR_PERSONAL_TEAM_ID
 CODE_SIGN_IDENTITY = Apple Development
-NAHTV0MIXER_APP_GROUP = $(DEVELOPMENT_TEAM).vn.levie.NahtV0Mixer
+NAHTV0MIXER_APP_GROUP = $(DEVELOPMENT_TEAM).vip.melab.nahtsoft.mixer

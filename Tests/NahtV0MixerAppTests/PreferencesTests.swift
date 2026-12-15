@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import XCTest
+import MixerCore
 @testable import NahtV0MixerApp
 
 final class PreferencesTests: XCTestCase {
@@ -33,6 +34,17 @@ final class PreferencesTests: XCTestCase {
         next.setMixerEnabled(false)
         next.shutdown()
         XCTAssertFalse(MixerStore(defaults: defaults).isMixerEnabled)
+    }
+
+    func testSetupAlreadyImportedAndUserResetSettings() throws {
+        let source = UUID().uuidString, destination = UUID().uuidString
+        let old = try XCTUnwrap(UserDefaults(suiteName: source))
+        let new = try XCTUnwrap(UserDefaults(suiteName: destination))
+        defer { old.removePersistentDomain(forName: source); new.removePersistentDomain(forName: destination) }
+        old.set(true, forKey: "perAppMixerEnabled")
+        new.set(true, forKey: "MeLabImportedV1")
+        MixerPreferenceMigration.migrateIfNeeded(destination: new, legacy: old)
+        XCTAssertNil(new.object(forKey: "perAppMixerEnabled"))
     }
 
     func testBundleMigrationPreservesExistingChoicesAndCopiesOnlyKnownPreferencesOnce() throws {
@@ -70,6 +82,105 @@ final class PreferencesTests: XCTestCase {
         new.set(true, forKey: "perAppMixerEnabled")
         MixerPreferenceMigration.migrateIfNeeded(destination: new, legacy: old)
         XCTAssertTrue(new.bool(forKey: "perAppMixerEnabled"))
+    }
+
+    func testNewBundlePrefersRecentSettingsAndIgnoresOldMigrationMarker() throws {
+        let domains = (0..<3).map { _ in "NahtV0Mixer.migration-test.\(UUID().uuidString)" }
+        let suites = try domains.map { try XCTUnwrap(UserDefaults(suiteName: $0)) }
+        defer { for (suite, name) in zip(suites, domains) { suite.removePersistentDomain(forName: name) } }
+        let original = suites[0], recent = suites[1], destination = suites[2]
+        original.set(true, forKey: "perAppMixerEnabled")
+        original.set("dark", forKey: "interfaceTheme")
+        recent.set(false, forKey: "perAppMixerEnabled")
+        recent.set(false, forKey: "SUEnableAutomaticChecks")
+        recent.set("vietnamese", forKey: "interfaceLanguage")
+        recent.set("invalid", forKey: "SUFeedURL")
+        destination.set(true, forKey: "migratedLegacyBundlePreferences")
+        destination.set("english", forKey: "interfaceLanguage")
+        MixerPreferenceMigration.migrateIfNeeded(destination: destination, legacy: recent, fallback: original)
+        XCTAssertEqual(destination.object(forKey: "perAppMixerEnabled") as? Bool, false)
+        XCTAssertEqual(destination.object(forKey: "SUEnableAutomaticChecks") as? Bool, false)
+        XCTAssertEqual(destination.string(forKey: "interfaceTheme"), "dark")
+        XCTAssertEqual(destination.string(forKey: "interfaceLanguage"), "english")
+        XCTAssertNil(destination.object(forKey: "SUFeedURL"))
+        destination.removeObject(forKey: "interfaceTheme")
+        MixerPreferenceMigration.migrateIfNeeded(destination: destination, legacy: recent, fallback: original)
+        XCTAssertNil(destination.object(forKey: "interfaceTheme"))
+    }
+
+    private func withMigrationDomains(_ work: (UserDefaults, UserDefaults, UserDefaults) throws -> Void) throws {
+        let names = ["com", "vn", "melab"].map { "NahtV0Mixer.test.\($0).\(UUID().uuidString)" }
+        let stores = try names.map { try XCTUnwrap(UserDefaults(suiteName: $0)) }
+        defer {
+            for (name, store) in zip(names, stores) { store.removePersistentDomain(forName: name) }
+        }
+        try work(stores[0], stores[1], stores[2])
+    }
+
+    @MainActor
+    func testMigrationBeforeFirstReaderPreservesMuteAndOldOnlySettings() async throws {
+        try withMigrationDomains { old, recent, destination in
+            old.set("vietnamese", forKey: "interfaceLanguage")
+            old.set(true, forKey: "perAppMixerEnabled")
+            MixerPreferences(defaults: old).set(ApplicationLevel(volume: 0.23, muted: true), for: "test.music")
+            MixerPreferenceMigration.migrateIfNeeded(destination: destination, legacy: recent, fallback: old)
+            XCTAssertEqual(AppPreferences(defaults: destination).language, .vietnamese)
+            XCTAssertTrue(MixerStore(defaults: destination).isMixerEnabled)
+            XCTAssertEqual(MixerPreferences(defaults: destination).level(for: "test.music"),
+                           ApplicationLevel(volume: 0.23, muted: true))
+            XCTAssertTrue(destination.bool(forKey: "migratedMixerPreferences024"))
+        }
+    }
+
+    func testBuildSevenMarkerProtectsClearedMeLabSettings() throws {
+        try withMigrationDomains { old, recent, destination in
+            old.set("dark", forKey: "interfaceTheme")
+            recent.set(true, forKey: "perAppMixerEnabled")
+            recent.set("english", forKey: "interfaceLanguage")
+            destination.set(true, forKey: "migratedMixerPreferences024")
+            destination.set("vietnamese", forKey: "interfaceLanguage")
+            MixerPreferenceMigration.migrateIfNeeded(destination: destination, legacy: recent, fallback: old)
+            XCTAssertNil(destination.object(forKey: "perAppMixerEnabled"))
+            XCTAssertNil(destination.object(forKey: "interfaceTheme"))
+            XCTAssertEqual(destination.string(forKey: "interfaceLanguage"), "vietnamese")
+        }
+    }
+
+    func testRecentLegacyMarkerDoesNotResurrectOriginalValues() throws {
+        try withMigrationDomains { old, recent, destination in
+            old.set(true, forKey: "perAppMixerEnabled")
+            old.set("dark", forKey: "interfaceTheme")
+            recent.set(true, forKey: "migratedLegacyBundlePreferences")
+            recent.set("english", forKey: "interfaceLanguage")
+            destination.set(false, forKey: "SUEnableAutomaticChecks")
+            MixerPreferenceMigration.migrateIfNeeded(destination: destination, legacy: recent, fallback: old)
+            XCTAssertNil(destination.object(forKey: "perAppMixerEnabled"))
+            XCTAssertNil(destination.object(forKey: "interfaceTheme"))
+            XCTAssertEqual(destination.string(forKey: "interfaceLanguage"), "english")
+            XCTAssertEqual(destination.object(forKey: "SUEnableAutomaticChecks") as? Bool, false)
+        }
+    }
+
+    @MainActor
+    func testFreshInstallAndInvalidLegacyValuesDoNotStartMixer() async throws {
+        for malformed in [nil, "YES" as Any?, 1 as Any?, 1.0 as Any?] {
+            try withMigrationDomains { old, recent, destination in
+                if let malformed {
+                    old.set(true, forKey: "perAppMixerEnabled")
+                    recent.set(malformed, forKey: "perAppMixerEnabled")
+                    recent.set(malformed, forKey: "SUEnableAutomaticChecks")
+                    recent.set("unrecognized", forKey: "interfaceTheme")
+                    recent.set(53, forKey: "interfaceLanguage")
+                    recent.set(Data(#"{"bad":{"volume":2,"muted":true}}"#.utf8), forKey: "applicationLevels.v1")
+                }
+                MixerPreferenceMigration.migrateIfNeeded(destination: destination, legacy: recent, fallback: old)
+                for key in ["interfaceLanguage", "interfaceTheme", "applicationLevels.v1",
+                            "perAppMixerEnabled", "SUEnableAutomaticChecks"] {
+                    XCTAssertNil(destination.object(forKey: key))
+                }
+                XCTAssertFalse(MixerStore(defaults: destination).isMixerEnabled)
+            }
+        }
     }
 
     @MainActor
