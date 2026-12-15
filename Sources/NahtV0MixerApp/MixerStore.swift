@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import CoreAudio
+import Darwin
 import AudioRouting
 import MixerCore
 
@@ -44,6 +45,74 @@ struct MixerVolumeIO {
         write: { try AudioCatalog.setVolume($0, of: $1) })
 }
 
+/// The forwarding helper reads only this process's current HAL exclusions.
+/// No preferences, application names or audio leave the mixer. The PID binds
+/// the snapshot to this launch. RouteController is the only writer.
+final class ForwardExclusions {
+    struct Snapshot: Codable, Equatable {
+        let pid: Int32
+        let enabled: Bool
+        let excluded: [UInt32]
+    }
+    private let directory: URL
+    private let filename = "ForwardExclusions.json"
+    private let notify: () -> Void
+    private let onError: () -> Void
+    private var previous: Snapshot?
+
+    init(directory: URL, notify: @escaping () -> Void, onError: @escaping () -> Void) {
+        self.directory = directory
+        self.notify = notify
+        self.onError = onError
+    }
+
+    func publish(enabled: Bool, ids: Set<UInt32>) {
+        let state = Snapshot(pid: getpid(), enabled: enabled,
+                             excluded: enabled ? ids.filter { $0 != kAudioObjectUnknown }.sorted() : [])
+        guard state != previous else { return }
+        do {
+            try write(JSONEncoder().encode(state))
+            previous = state
+        } catch {
+            previous = nil // A subsequent reconciliation must retry.
+            onError()
+        }
+        notify()
+    }
+
+    private func write(_ data: Data) throws {
+        if mkdir(directory.path, 0o700) != 0 && errno != EEXIST { throw systemError() }
+        let dir = open(directory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard dir >= 0 else { throw systemError() }
+        defer { close(dir) }
+        var info = stat()
+        guard fstat(dir, &info) == 0, info.st_uid == geteuid(),
+              (info.st_mode & 0o777) == 0o700 || fchmod(dir, 0o700) == 0 else { throw POSIXError(.EACCES) }
+        let tmp = ".forward-" + UUID().uuidString
+        do {
+            let fd = openat(dir, tmp, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0o600)
+            guard fd >= 0 else { throw systemError() }
+            defer { close(fd); unlinkat(dir, tmp, 0) }
+            try data.withUnsafeBytes { bytes in
+                var offset = 0
+                while offset < bytes.count {
+                    let n = Darwin.write(fd, bytes.baseAddress! + offset, bytes.count - offset)
+                    if n < 0 && errno == EINTR { continue }
+                    guard n > 0 else { throw systemError() }
+                    offset += n
+                }
+            }
+            guard renameat(dir, tmp, dir, filename) == 0 else { throw systemError() }
+        } catch {
+            // Don't leave a stale allow-list when publishing a new mute fails.
+            unlinkat(dir, filename, 0)
+            throw error
+        }
+    }
+
+    private func systemError() -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+}
+
 /// All graph mutations run in order; the render callback reads only the C control state.
 final class RouteController {
     private let queue = DispatchQueue(label: "com.levie.NahtV0Mixer.routes", qos: .userInitiated)
@@ -51,12 +120,13 @@ final class RouteController {
     private var generation = 0
     private var routes: [String: (route: any MixerAudioRoute, request: RouteRequest, frames: UInt64, progressAt: TimeInterval)] = [:]
     private var failures: [String: (RouteRequest, String)] = [:]
+    private let exclusions: ForwardExclusions?
     private let makeRoute: (RouteRequest) throws -> any MixerAudioRoute
     private let now: () -> TimeInterval
-    init(now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+    init(exclusions: ForwardExclusions? = nil, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
          makeRoute: @escaping (RouteRequest) throws -> any MixerAudioRoute = {
         try ProcessAudioRoute(processObjectIDs: $0.processIDs, outputDeviceID: $0.outputID, gain: $0.gain)
-    }) { self.makeRoute = makeRoute; self.now = now }
+    }) { self.exclusions = exclusions; self.makeRoute = makeRoute; self.now = now }
     private func nextGeneration() -> Int {
         generationLock.lock(); defer { generationLock.unlock() }
         generation += 1; return generation
@@ -66,10 +136,18 @@ final class RouteController {
         return value == generation
     }
     func apply(_ requests: [String: RouteRequest], retry: Bool = false,
+               mixerEnabled: Bool = true, additionalExclusions: Set<UInt32> = [],
                completion: @escaping (Set<String>, [String: String]) -> Void) {
         let version = nextGeneration()
         queue.async { [self] in
             guard isCurrent(version) else { return }
+            let requestedIDs = additionalExclusions.union(requests.values.flatMap(\.processIDs))
+            // Cover new sources before starting their taps. Keep old sources
+            // excluded until their route stops, even if a later edit supersedes us.
+            if mixerEnabled, let exclusions {
+                let existing = routes.values.flatMap { $0.request.processIDs }
+                exclusions.publish(enabled: true, ids: requestedIDs.union(existing))
+            }
             if retry { failures.removeAll() }
             for id in Array(routes.keys) where requests[id] == nil {
                 routes.removeValue(forKey: id)?.route.stop()
@@ -106,6 +184,10 @@ final class RouteController {
                     routes[id] = (route, request, route.processedFrameCount, now())
                 } catch { failures[id] = (request, error.localizedDescription) }
             }
+            guard isCurrent(version) else { return }
+            // Include unsuccessful mute requests: bypassing them could leak
+            // the original source to a phone during a device change.
+            exclusions?.publish(enabled: mixerEnabled, ids: requestedIDs)
             let controlled = Set(routes.filter { $0.value.route.processedFrameCount > 0 }.keys)
             let errors = failures.mapValues { $0.1 }
             DispatchQueue.main.async { [self] in
@@ -114,17 +196,33 @@ final class RouteController {
             }
         }
     }
-    func stopAll() {
+    func stopAll(preserveExclusions: Bool = false) {
         _ = nextGeneration()
         queue.sync {
             routes.values.forEach { $0.route.stop() }
             routes.removeAll(); failures.removeAll()
+            if !preserveExclusions { exclusions?.publish(enabled: false, ids: []) }
         }
     }
 }
 
 @MainActor final class MixerStore: ObservableObject {
-    static let shared = MixerStore()
+    static let shared = MixerStore(exclusions: liveExclusions())
+
+    private static func liveExclusions() -> ForwardExclusions {
+        ForwardExclusions(
+            directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("NahtV0Mixer", isDirectory: true),
+            notify: {
+                CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                   CFNotificationName("vn.levie.NahtV0Mixer.forwardExclusions" as CFString), nil, nil, true)
+            },
+            onError: {
+                DispatchQueue.main.async {
+                    MixerStore.shared.lastError = "Could not sync muted apps with NahtHub. Check Application Support permissions."
+                }
+            })
+    }
     @Published private(set) var applications: [MixerApplication] = []
     @Published private(set) var outputDevices: [AudioOutputDevice] = []
     @Published private(set) var selectedOutputID: UInt32 = 0
@@ -136,7 +234,7 @@ final class RouteController {
     private let preferences: MixerPreferences
     private let defaults: UserDefaults
     private let volumeIO: MixerVolumeIO
-    private let controller = RouteController()
+    private let controller: RouteController
     private var sources: [AudioApplicationSource] = []
     private var sessionLevels: [String: ApplicationLevel] = [:]
     private var controlled: Set<String> = []
@@ -159,7 +257,9 @@ final class RouteController {
     private var suspended = false
     private var stopped = false
 
-    init(defaults: UserDefaults = .standard, volumeIO: MixerVolumeIO = .live, initialOutputID: UInt32 = 0) {
+    init(defaults: UserDefaults = .standard, volumeIO: MixerVolumeIO = .live, initialOutputID: UInt32 = 0,
+         exclusions: ForwardExclusions? = nil) {
+        controller = RouteController(exclusions: exclusions)
         self.defaults = defaults
         self.volumeIO = volumeIO
         preferences = MixerPreferences(defaults: defaults)
@@ -172,6 +272,7 @@ final class RouteController {
         guard !monitoring else { return }
         monitoring = true
         stopped = false
+        if !isMixerEnabled { controller.stopAll() }
         observeSystemAudioChanges()
         let center = NSWorkspace.shared.notificationCenter
         notifications.append(center.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in
@@ -245,7 +346,7 @@ final class RouteController {
     private func stopRouting() {
         applyingRoutes = false
         refreshAfterApply = false
-        controller.stopAll()
+        controller.stopAll(preserveExclusions: isMixerEnabled && !stopped)
         controlled.removeAll()
         if isBusy { isBusy = false }
     }
@@ -342,7 +443,10 @@ final class RouteController {
             }
         }
         applyingRoutes = true
-        controller.apply(requests, retry: retry) { [weak self] active, errors in
+        // Include known inactive helpers and sources on unavailable outputs.
+        // A muted app may begin playing before its first isActive notification.
+        let exclusions = Set(sources.filter { level($0.id).needsProcessing }.flatMap(\.processObjectIDs))
+        controller.apply(requests, retry: retry, mixerEnabled: isMixerEnabled, additionalExclusions: exclusions) { [weak self] active, errors in
             guard let self, !self.stopped else { return }
             self.applyingRoutes = false
             if self.refreshAfterApply {

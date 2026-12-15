@@ -94,3 +94,9 @@ Các bản ghi kiểm thử phải nêu rõ môi trường và phạm vi, không
 Chạy `scripts/build-widget-app.sh --universal` rồi `scripts/package-release.sh --universal --widget` để đóng gói bản công khai. Dùng `NAHTSOFT_RELEASE_IDENTITY` hoặc cấu hình Git cục bộ `nahtsoft.releaseIdentity` để ký công cụ phát hành. Khoá Ed25519 được lưu trong Keychain theo bundle ID. Giữ nguyên khoá xác minh trong `scripts/sparkle.pub` và Info.plist qua các phiên bản.
 
 Đăng ZIP, SHA-256 và `appcast.xml` đã ký trong cùng GitHub Release có tag trùng `v<phiên bản>`. Dùng `swift scripts/verify-update.swift scripts/sparkle.pub dist/appcast.xml dist/<tên ZIP>` để kiểm tra hai tệp tải về. Không đăng gói SwiftPM thiếu widget lên kênh của ứng dụng đầy đủ.
+
+## Đồng bộ nguồn âm thanh với NahtHub
+
+NahtV0Mixer 0.2.3 ghi nguyên tử danh sách mã đối tượng tiến trình Core Audio vào ForwardExclusions.json trong thư mục Application Support riêng (0700, tệp 0600). Dữ liệu chỉ gồm pid của mixer, cờ enabled và mảng excluded. Sau mỗi thay đổi, thông báo Darwin vn.levie.NahtV0Mixer.forwardExclusions yêu cầu bên đọc tải lại. Không trao đổi tên, tùy chọn riêng hay mẫu âm thanh.
+
+Khi thêm nguồn, công bố trước khi tạo tap. Khi bỏ nguồn, giữ mã cũ tới khi đã dừng route. Nếu khởi tạo route thất bại, vẫn loại nguồn gốc để tránh lọt âm thanh đã mute. Thay đổi gain trên cùng tập nguồn không ghi lại tệp. Khi mixer tắt, công bố danh sách trống. NahtHub dùng PID của phiên đang chạy để từ chối dữ liệu cũ.

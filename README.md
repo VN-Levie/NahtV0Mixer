@@ -2,7 +2,7 @@
 
 Điều chỉnh âm lượng từng ứng dụng ngay trên menu bar macOS, kèm widget trên desktop.
 
-**Bản thử nghiệm 0.2.2.** [Tải bản mới nhất](https://github.com/VN-Levie/NahtV0Mixer/releases/latest).
+**Bản thử nghiệm 0.2.3.** [Tải bản mới nhất](https://github.com/VN-Levie/NahtV0Mixer/releases/latest).
 
 ## Cài đặt
 
@@ -24,6 +24,10 @@ Từ bản 0.2.2, chọn **Kiểm tra cập nhật…** trong menu. Có thể t�
 Âm lượng từng app và trạng thái bật/tắt mixer được nhớ qua lần mở sau. Lần cài đầu tiên, mixer mặc định tắt. Ứng dụng xử lý âm thanh tại máy, không lưu bản ghi hoặc tải âm thanh lên mạng.
 
 Menu **Output** chọn thiết bị phát. Settings có ngôn ngữ Việt/Anh, giao diện sáng/tối/theo hệ thống và khởi động cùng macOS.
+
+## Phát qua NahtHub
+
+Dùng NahtV0Mixer 0.2.3 cùng NahtHub cho Mac từ build 99 để giữ mute và âm lượng từng ứng dụng khi chuyển âm thanh sang điện thoại. Nếu đã chọn đầu ra ảo NahtHub, cứ giữ nguyên lựa chọn đó.
 
 ## Widget desktop
 
